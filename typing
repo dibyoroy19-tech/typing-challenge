@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dibyo's Pro Typing Challenge</title>
+<style>
+  :root {
+    --bg1: 230;
+    --bg2: 280;
+    --accent: #06b6d4;
+    --good: #10b981;
+    --bad: #ef4444;
+    --text-light: #eef2ff;
+    --text-dark: #0f172a;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  body {
+    margin:0; padding:0; min-height:100vh;
+    display:flex; justify-content:center; align-items:center;
+    background: linear-gradient(120deg, hsl(var(--bg1),70%,45%), hsl(var(--bg2),70%,40%));
+    color: var(--text-dark);
+  }
+  main {
+    background: rgba(255 255 255 / 0.1);
+    backdrop-filter: blur(15px);
+    border-radius: 16px;
+    padding: 24px;
+    width: 90vw; max-width: 700px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.3);
+  }
+  h1 {
+    margin:0 0 12px 0;
+    color: var(--text-light);
+    text-align: center;
+    font-weight: 700;
+  }
+  #passwordPrompt {
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  #passwordPrompt input {
+    padding: 8px 12px;
+    font-size: 1rem;
+    border-radius: 8px;
+    border: none;
+    width: 200px;
+    text-align: center;
+  }
+  #passwordPrompt button {
+    padding: 8px 14px;
+    margin-left: 8px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #gameUI {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+  #textToType {
+    background: rgba(0 0 0 / 0.25);
+    padding: 18px;
+    border-radius: 12px;
+    font-size: 1.3rem;
+    color: var(--text-light);
+    user-select:none;
+    min-height: 80px;
+  }
+  #textToType .char {
+    padding: 0 2px;
+  }
+  #textToType .correct {
+    color: var(--good);
+  }
+  #textToType .incorrect {
+    color: var(--bad);
+    text-decoration: underline wavy #ef4444;
+  }
+  #textToType .current {
+    border-bottom: 2px solid #fff;
+  }
+  #inputBox {
+    width: 100%;
+    font-size: 1.2rem;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    outline: none;
+    background: rgba(255 255 255 / 0.1);
+    color: var(--text-light);
+  }
+  #controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  button {
+    padding: 10px 18px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+    user-select:none;
+    transition: background 0.3s ease;
+  }
+  button:disabled {
+    background: rgba(6,182,212,0.5);
+    cursor: not-allowed;
+  }
+  #stats {
+    display: flex;
+    justify-content: space-around;
+    color: var(--text-light);
+    font-weight: 600;
+    user-select:none;
+  }
+  #stats div {
+    text-align: center;
+  }
+  #timeLeft {
+    font-size: 1.5rem;
+  }
+  #message {
+    text-align: center;
+    font-weight: 700;
+    color: var(--text-light);
+    min-height: 24px;
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <h1>Dibyo's Pro Typing Challenge</h1>
+
+  <div id="passwordPrompt">
+    <input type="password" id="passwordInput" placeholder="Enter password to start" autocomplete="off" />
+    <button id="passwordBtn">Enter</button>
+    <div id="passwordError" style="color:#f88;margin-top:6px;display:none;">Incorrect password!</div>
+  </div>
+
+  <div id="gameUI">
+    <div id="textToType" aria-live="polite"></div>
+    <input id="inputBox" type="text" placeholder="Start typing here..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" disabled />
+    
+    <div id="controls">
+      <button id="startBtn">Start</button>
+      <button id="skipBtn" disabled>Skip</button>
+    </div>
+
+    <div id="stats">
+      <div>Lives: <span id="lives">3</span></div>
+      <div>Level: <span id="level">1</span></div>
+      <div>Time Left: <span id="timeLeft">17</span>s</div>
+      <div>WPM: <span id="wpm">0</span></div>
+      <div>Mistakes: <span id="mistakes">0</span></div>
+    </div>
+
+    <div id="message"></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const PASSWORD = "dibyo";
+
+  const passwordPrompt = document.getElementById("passwordPrompt");
+  const passwordInput = document.getElementById("passwordInput");
+  const passwordBtn = document.getElementById("passwordBtn");
+  const passwordError = document.getElementById("passwordError");
+
+  const gameUI = document.getElementById("gameUI");
+  const textToTypeEl = document.getElementById("textToType");
+  const inputBox = document.getElementById("inputBox");
+  const startBtn = document.getElementById("startBtn");
+  const skipBtn = document.getElementById("skipBtn");
+
+  const livesEl = document.getElementById("lives");
+  const levelEl = document.getElementById("level");
+  const timeLeftEl = document.getElementById("timeLeft");
+  const wpmEl = document.getElementById("wpm");
+  const mistakesEl = document.getElementById("mistakes");
+  const messageEl = document.getElementById("message");
+
+  const sentences = [
+    "The quick brown fox jumps over the lazy dog.",
+    "Small daily progress leads to big results.",
+    "Type with rhythm and confidence.",
+    "Speed comes naturally after accuracy.",
+    "Practice a little every day and you will win.",
+    "Consistency is the secret ingredient to improvement.",
+    "Good technique beats frantic typing.",
+    "Short bursts of practice are highly effective.",
+    "Focus on the next word, not your mistakes.",
+    "Keep calm and keep typing fast."
+  ];
+
+  let lives = 3;
+  let level = 1;
+  let currentSentence = "";
+  let timer = null;
+  let timeLimit = 17;
+  let timeLeft = 0;
+  let startTime = 0;
+  let mistakes = 0;
+  let started = false;
+
+  // Audio context for sounds
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const audioCtx = AudioCtx ? new AudioCtx() : null;
+
+  function playTone(freq, duration, type='sine', volume=0.05) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.value = volume;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function playTypeSound() { playTone(800, 0.02, 'square', 0.02); }
+  function playCorrectSound() { playTone(900, 0.08, 'sine', 0.06); }
+  function playWrongSound() { playTone(280, 0.12, 'sawtooth', 0.06); }
+  function playSuccessSound() {
+    playTone(1200, 0.12, 'triangle', 0.08);
+    setTimeout(() => playTone(1600, 0.08, 'triangle', 0.05), 100);
+  }
+  function playTimeUpSound() { playTone(220, 0.3, 'sine', 0.12); }
+
+  // Password check
+  passwordBtn.addEventListener("click", () => {
+    const val = passwordInput.value.trim();
+    if(val === PASSWORD) {
+      passwordPrompt.style.display = "none";
+      gameUI.style.display = "flex";
+      resetGame();
+      inputBox.focus();
+      passwordError.style.display = "none";
+    } else {
+      passwordError.style.display = "block";
+    }
+  });
+
+  passwordInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      passwordBtn.click();
+    }
+  });
+
+  // Utility to pick sentence based on level
+  function pickSentence() {
+    if(level <= sentences.length) return sentences[level - 1];
+    return sentences[Math.floor(Math.random() * sentences.length)];
+  }
+
+  function renderSentence(sentence) {
+    textToTypeEl.innerHTML = "";
+    for(let i=0; i < sentence.length; i++) {
+      const span = document.createElement("span");
+      span.textContent = sentence[i];
+      span.className = "char";
+      if(i === 0) span.classList.add("current");
+      textToTypeEl.appendChild(span);
+    }
+  }
+
+  function resetGame() {
+    lives = 3;
+    level = 1;
+    mistakes = 0;
+    updateStats();
+    resetRound();
+  }
+
+  function resetRound() {
+    started = false;
+    mistakes = 0;
+    inputBox.value = "";
+    inputBox.disabled = true;
+    timeLeft = timeLimit;
+    clearInterval(timer);
+    messageEl.textContent = "";
+    wpmEl.textContent = "0";
+    mistakesEl.textContent = "0";
+    timeLeftEl.textContent = timeLeft;
+    livesEl.textContent = lives;
+    levelEl.textContent = level;
+    skipBtn.disabled = true;
+
+    currentSentence = pickSentence();
+    renderSentence(currentSentence);
+
+  }
+
+  function updateStats() {
+    livesEl.textContent = lives;
+    levelEl.textContent = level;
+    mistakesEl.textContent = mistakes;
+  }
+
+  function startTimer() {
+    timer = setInterval(() => {
+      timeLeft--;
+      timeLeftEl.textContent = timeLeft;
+      if(timeLeft <= 0) {
+        clearInterval(timer);
+        onTimeUp();
+      }
+    }, 1000);
+  }
+
+  function onTimeUp() {
+    playTimeUpSound();
+    lives--;
+    updateStats();
+    messageEl.textContent = "Time's up! You lost a life.";
+    if(lives <= 0) {
+      gameOver();
+    } else {
+      resetRound();
+      inputBox.disabled = false;
+      inputBox.focus();
+      skipBtn.disabled = false;
+    }
+  }
+
+  function gameOver() {
+    messageEl.textContent = `Game Over! You reached level ${level}. Refresh to try again.`;
+    inputBox.disabled = true;
+    startBtn.disabled = true;
+    skipBtn.disabled = true;
+  }
+
+  function finishRound() {
+    clearInterval(timer);
+    inputBox.disabled = true;
+    playSuccessSound();
+    messageEl.textContent = `Well done! Moving to level ${level + 1}`;
+    level++;
+    updateStats();
+    setTimeout(() => {
+      resetRound();
+      inputBox.disabled = false;
+      inputBox.focus();
+      skipBtn.disabled = false;
+      messageEl.textContent = "";
+    }, 1500);
+  }
+
+  inputBox.addEventListener("input", (e) => {
+    if(!started) {
+      started = true;
+      startTimer();
+      startTime = Date.now();
+    }
+    const typed = e.target.value;
+    let correctCount = 0;
+
+    // Highlight chars
+    const chars = textToTypeEl.querySelectorAll(".char");
+    chars.forEach((span, i) => {
+      span.classList.remove("correct", "incorrect", "current");
+      if(i < typed.length) {
+        if(typed[i] === currentSentence[i]) {
+          span.classList.add("correct");
+          correctCount++;
+        } else {
+          span.classList.add("incorrect");
+        }
+      }
+    });
+    if(typed.length < chars.length) {
+      chars[typed.length].classList.add("current");
+    }
+
+    mistakes = typed.length - correctCount;
+    mistakesEl.textContent = mistakes;
+    updateStats();
+
+    if(typed.length > 0) playTypeSound();
+
+    // Calculate WPM
+    const elapsedMinutes = (Date.now() - startTime) / 60000;
+    const wpm = Math.round((typed.length / 5) / Math.max(elapsedMinutes, 0.01));
+    wpmEl.textContent = wpm;
+
+    if(typed.length === currentSentence.length) {
+      const accuracy = (correctCount / currentSentence.length) * 100;
+      if(accuracy >= 80) {
+        finishRound();
+      } else {
+        playWrongSound();
+        lives--;
+        updateStats();
+        messageEl.textContent = "Too many mistakes! You lost a life.";
+        if(lives <= 0) gameOver();
+        else {
+          resetRound();
+          inputBox.disabled = false;
+          inputBox.focus();
+          skipBtn.disabled = false;
+        }
+      }
+    }
+  });
+
+  startBtn.addEventListener("click", () => {
+    if(lives <= 0) return;
+    resetRound();
+    inputBox.disabled = false;
+    inputBox.focus();
+    startBtn.disabled = true;
+    skipBtn.disabled = false;
+    messageEl.textContent = "";
+    startTime = 0;
+  });
+
+  skipBtn.addEventListener("click", () => {
+    if(lives <= 0) return;
+    lives--;
+    updateStats();
+    messageEl.textContent = "Skipped! You lost a life.";
+    if(lives <= 0) {
+      gameOver();
+    } else {
+      resetRound();
+      inputBox.disabled = false;
+      inputBox.focus();
+      skipBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
